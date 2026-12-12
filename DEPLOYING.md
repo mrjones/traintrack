@@ -59,6 +59,14 @@ If that errors with `invalid_grant: Bad Request`, re-authenticate:
 gcloud auth login
 ```
 
+**Tool paths.** On the dev box several tools are not on the default `PATH` of
+a non-interactive shell, and the system `npm` (Node 20.0.0 / npm 9.6.4) is
+broken — every command fails with `builtins is not a function`. Use:
+
+```bash
+export PATH=$HOME/.nvm/versions/node/v22.15.0/bin:$HOME/.cargo/bin:$HOME/gcloud-scratch/google-cloud-sdk/bin:$PATH
+```
+
 **Node dependencies** must be installed, or the webpack step fails:
 
 ```bash
@@ -272,6 +280,81 @@ not installed globally.
 `frontend-kube.yaml` sets `imagePullPolicy: IfNotPresent`, so **never reuse a
 tag**. Pushing new content to an existing tag will not reliably roll out — nodes
 that already cached that tag keep the old image. Always increment the version.
+
+## Updating dependencies
+
+How to fix a Dependabot / `npm audit` alert in `webclient/` and prove the
+result works before releasing it.
+
+### 1. Find the real fix version
+
+```bash
+cd webclient
+npm audit                                   # what is vulnerable, and via what
+npm view <package> dist-tags                # e.g. is there a patched 6.x?
+```
+
+Check each advisory's patched range rather than trusting `npm audit`'s
+suggestion: `curl -s https://api.github.com/advisories/<GHSA-id>` shows
+`vulnerable_version_range` and `first_patched_version` per package. A fix may
+exist only on a newer major (react-router's GHSA-x8j4-g9rr-8j87 was never
+patched on 6.x, which forced 6 → 7).
+
+Prefer a release that is at least a week or two old over one published in the
+last few days.
+
+### 2. Upgrade on its own branch
+
+One package (or tightly coupled group) per branch, so a regression points at
+one change:
+
+```bash
+git checkout -b security/<package>
+npm install <package>@^X.Y.Z        # updates package.json and package-lock.json
+npm audit | grep -A6 <package>      # confirm the advisory is gone
+```
+
+For a major-version bump, `grep -rn` the source for the package's imports and
+read its migration guide for each API actually used.
+
+### 3. Build, unit test, smoke test
+
+```bash
+./node_modules/.bin/webpack --mode=production --config webpack-prod.config.js
+npm test
+```
+
+**Known pre-existing failure:** `tests/recent-stations.test.ts` fails to load
+with `SyntaxError: Unexpected token 'export'` from `es-cookie` (jest does not
+transform that ES module). It fails identically on `master`; compare against a
+baseline rather than treating it as a regression.
+
+Then run the app locally and drive it in a real browser. In separate
+terminals, from the repo root:
+
+```bash
+./proxy.sh --no_archive        # --no_archive: do not upload test fetches to GCS
+./frontend.sh                  # serves webclient/dist/bin/webclient.js.gz
+```
+
+`frontend.sh` serves whatever webpack last built, so build first. The dev
+config (`--config webpack-dev.config.js`) gives readable React errors.
+
+```bash
+cd webclient
+npx playwright install chromium-headless-shell   # first time only
+npm run smoke                                    # or: npm run smoke -- http://localhost:3838 /tmp/shots
+```
+
+`smoke/smoke.js` walks every route, clicks through line picker → line →
+station → filter links, checks back/forward, and fails on any browser console
+error or warning. Pass a directory as the second argument to save screenshots.
+It needs live feeds from the proxy, so it will fail if the MTA is unreachable.
+
+### 4. Commit, then release
+
+Commit `package.json` and `package-lock.json` together, then follow the release
+steps above.
 
 ## Secrets
 

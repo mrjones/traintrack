@@ -1,4 +1,4 @@
- #!/bin/bash
+#!/bin/bash
 
 # Source the secrets file
 . ./secrets.sh
@@ -6,6 +6,7 @@
 # Default values
 PROXY_PORT=3839
 LOG_DIR="."
+ARCHIVE_ARGS=(--gcs-archive-bucket "$GCS_ARCHIVE_BUCKET")
 
 # Parse arguments
 while [[ "$#" -gt 0 ]]; do
@@ -15,6 +16,10 @@ while [[ "$#" -gt 0 ]]; do
             ;;
         --log_dir=*)
             LOG_DIR="${1#*=}"
+            ;;
+        --no_archive)
+            # Don't upload fetched feeds to GCS; use for local testing.
+            ARCHIVE_ARGS=()
             ;;
         *)
             echo "Unknown parameter passed: $1"
@@ -30,5 +35,5 @@ cargo build --color=never --bin feedproxy && \
          --mta-api-key=$MTA_API_KEY \
          --use-new-mta-api-endpoint \
          --google-service-account-pem-file $GOOGLE_SERVICE_ACCOUNT_PEM_FILE \
-         --gcs-archive-bucket $GCS_ARCHIVE_BUCKET \
+         "${ARCHIVE_ARGS[@]}" \
          --log-dir $LOG_DIR

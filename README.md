@@ -37,6 +37,8 @@ The application runs as two separate processes: the feed proxy and the frontend.
     ./proxy.sh --port=8080 --log_dir=/tmp/traintrack_logs
     ```
 
+    By default the proxy uploads every fetched feed to `$GCS_ARCHIVE_BUCKET`. Pass `--no_archive` when testing locally to skip that.
+
 2.  **Start the Frontend:**
 
     In your second terminal, run the following command to start the main web application. If you specified a custom port for the proxy, you must provide the same port number here using `--proxy_port`. You can also specify the frontend's listening port using `--port` (defaults to `3838`), and a directory for logs using `--log_dir` (defaults to the current directory):
