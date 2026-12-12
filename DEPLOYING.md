@@ -184,6 +184,21 @@ timeout 20 docker run --rm mrjones/traintrack-feedproxy:TAG --mta-api-key=fake
 Exit code `124` (killed by `timeout`) means it started fine. Exit `101` is a
 Rust panic — read the message, it names the offending flag.
 
+For the frontend image, use `--proxy-url http://127.0.0.1:1` (fetch errors in
+the log are expected). Its server runs as PID 1 and ignores the `SIGTERM` that
+`timeout` forwards, so the command will not return on its own: after 20s,
+`docker ps` and `docker stop` the container — still being up means it started.
+
+Better still, smoke-test the exact release bundle by running the image against
+a local `./proxy.sh --no_archive` (see
+[Updating dependencies](#updating-dependencies)):
+
+```bash
+CID=$(docker run -d --rm --network host mrjones/traintrack:TAG --proxy-url http://localhost:3839)
+(cd webclient && npm run smoke -- http://localhost:3837)
+docker stop $CID
+```
+
 **Past instance, now fixed:** commit `a7b13bd` replaced `--root-directory` with
 `--log-dir` in `src/feedproxy_main.rs` but left `build/feedproxy/Dockerfile`
 passing `--root-directory /deploy`. That went unnoticed for over a year because
