@@ -34,6 +34,25 @@ enum Encoding {
 enum PageType {
     Dynamic(fn(&context::TTContext, &dyn HttpServerContext, &mut context::PerRequestContext) -> result::TTResult<Vec<u8>>),
     Static(std::path::PathBuf, Encoding, Option<std::time::Duration>),
+    // The app's HTML shell, and the JS bundle it loads. The HTML is never
+    // cached, and references the bundle as /webclient.js?v=<content hash>, so
+    // a new bundle gets a new URL while the bundle keeps its long cache lifetime.
+    SinglePage(std::path::PathBuf, std::path::PathBuf),
+}
+
+const JS_VERSION_PLACEHOLDER: &str = "{{WEBCLIENT_JS_VERSION}}";
+
+// Changes whenever the file's contents change. DefaultHasher is keyed the same
+// in every process, so all replicas running the same binary agree.
+fn file_version(path: &std::path::Path) -> result::TTResult<String> {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    hasher.write(&std::fs::read(path)?);
+    return Ok(format!("{:016x}", hasher.finish()));
+}
+
+fn render_single_page(html_template: &str, js_version: &str) -> String {
+    return html_template.replace(JS_VERSION_PLACEHOLDER, js_version);
 }
 
 impl PageType {
@@ -87,6 +106,13 @@ pub struct TinyHttpServer {
 
 impl TinyHttpServer {
     pub fn new(tt_context: context::TTContext, port: u16, static_dir: &str, js_bundle: &JsBundleFile) -> TinyHttpServer {
+        let js_bundle_path = match js_bundle {
+            JsBundleFile::Raw(ref path) => path,
+            JsBundleFile::Gzipped(ref path) => path,
+        };
+        let single_page = PageType::SinglePage(
+            format!("{}/singlepage.html", static_dir).into(), js_bundle_path.into());
+
         let raw_routes: Vec<(&str, PageType)> = vec![
             ("/debug/dump_status", PageType::Dynamic(debug_handlers::dump_status)),
             ("/debug/dump_proto/(?P<feed_id>.*/(?P<archive_number>.*))", PageType::Dynamic(debug_handlers::dump_proto)),
@@ -109,8 +135,8 @@ impl TinyHttpServer {
 
             ("/style.css", PageType::new_static_page(format!("{}/style.css", static_dir))),
             ("/favicon.ico", PageType::new_static_page(format!("{}/favicon.ico", static_dir))),
-            ("/app/.*", PageType::new_static_page(format!("{}/singlepage.html", static_dir))),
-            ("/", PageType::new_static_page(format!("{}/singlepage.html", static_dir))),
+            ("/app/.*", single_page.clone()),
+            ("/", single_page),
         ];
 
         return TinyHttpServer{
@@ -213,6 +239,15 @@ impl TinyHttpServer {
 
                 return Ok(response);
             },
+            PageType::SinglePage(html_path, js_path) => {
+                let html = render_single_page(
+                    &std::fs::read_to_string(html_path)?, &file_version(js_path)?);
+                return Ok(tiny_http::Response::from_data(html.into_bytes())
+                          .with_header(tiny_http::Header::from_bytes(
+                              &b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap())
+                          .with_header(tiny_http::Header::from_bytes(
+                              &b"Cache-Control"[..], &b"no-cache"[..]).unwrap()));
+            },
         }
     }
 
@@ -240,5 +275,28 @@ impl TinyHttpServer {
         // TODO: 404 page
         error!("Unhandled URL: {}", url);
         return None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_single_page_fills_in_js_version() {
+        assert_eq!(
+            "<script src=\"/webclient.js?v=abc123\"></script>",
+            render_single_page("<script src=\"/webclient.js?v={{WEBCLIENT_JS_VERSION}}\"></script>", "abc123"));
+    }
+
+    #[test]
+    fn file_version_tracks_file_contents() {
+        let path = std::env::temp_dir().join(format!("traintrack-file-version-{}", std::process::id()));
+        std::fs::write(&path, "bundle v1").unwrap();
+        let v1 = file_version(&path).unwrap();
+        assert_eq!(v1, file_version(&path).unwrap());
+        std::fs::write(&path, "bundle v2").unwrap();
+        assert_ne!(v1, file_version(&path).unwrap());
+        std::fs::remove_file(&path).unwrap();
     }
 }

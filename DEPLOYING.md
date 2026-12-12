@@ -143,6 +143,12 @@ curl -s --compressed http://traintrack.nyc/webclient.js | grep -c '2026-09-13.0'
 `BUILD_LABEL` is compiled into the bundle, so finding the tag there proves the
 new image is live and not a cached old one.
 
+Browsers pick up the new bundle on their next page load: the HTML is served
+`no-cache` and loads `/webclient.js?v=<hash of the bundle>`, so a new bundle
+gets a new URL (see `PageType::SinglePage` in `src/server.rs`). Releases up to
+and including `2026-12-12.0` served everything with a one-week cache, so a
+browser could keep running the old JS for up to a week unless hard-refreshed.
+
 ### Rolling back
 
 `revisionHistoryLimit: 5`, so the previous release is always available:
