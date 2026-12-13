@@ -9,7 +9,9 @@ module.exports = {
       presets: [['@babel/preset-env', { targets: { node: 'current' } }]],
     }],
   },
-  // es-cookie ships only as an ES module ("type": "module"), which jest cannot
-  // load untransformed.
-  transformIgnorePatterns: ['/node_modules/(?!es-cookie/)'],
+  // These ship only as ES modules ("type": "module"), which jest cannot load
+  // untransformed. filter-obj and split-on-first are query-string's deps.
+  transformIgnorePatterns: [
+    '/node_modules/(?!(es-cookie|query-string|filter-obj|split-on-first)/)',
+  ],
 };
