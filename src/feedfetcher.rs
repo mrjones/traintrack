@@ -158,7 +158,9 @@ impl MtaFeedClient {
                             last_good_fetch: Some(chrono::Utc::now()),
                             last_any_fetch: Some(chrono::Utc::now()),
                         });
-                    self.archive.save(*feed_id, &new_feed).ok();
+                    if let Err(err) = self.archive.save(*feed_id, &new_feed) {
+                        error!("Error archiving feed {}: {}", feed_id, err);
+                    }
                 },
                 Err(err) => {
                     error!("Error fetching: {}", err);
@@ -316,7 +318,9 @@ impl ProxyClient {
             match self.fetch_feed_from_proxy(&self.proxy_url, feed_id) {
                 Ok(new_result) => {
                     self.latest_values.update(feed_id, &new_result);
-                    self.archive.save(feed_id, &new_result.feed).unwrap();
+                    if let Err(err) = self.archive.save(feed_id, &new_result.feed) {
+                        error!("Error archiving feed {}: {}", feed_id, err);
+                    }
                 }
                 Err(err) => { error!("Error fetching feed {} from proxy: {}", feed_id, err); },
             }

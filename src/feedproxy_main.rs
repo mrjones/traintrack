@@ -109,6 +109,7 @@ fn main() {
     opts.optopt("p", "port", "Port to serve HTTP data.", "PORT");
     opts.optopt("", "log-dir", "Directory for log files", "LOG_DIR");
     opts.optopt("", "google-service-account-pem-file", ".pem file containing the Google service account's private key", "PATH");
+    opts.optopt("", "google-service-account-email", "Service account that --google-service-account-pem-file belongs to", "EMAIL");
     opts.optopt("", "gcs-archive-bucket", "GCS bucket to hold archived feeds", "BUCKET");
     opts.optflag("", "use-new-mta-api-endpoint", "If true, connects to the new (api.mta.info) endpoint");
 
@@ -136,6 +137,8 @@ fn main() {
             return matches.opt_str("gcs-archive-bucket").map(|gcs_bucket| {
                 return archive::GcsArchiveOptions{
                     bucket_name: gcs_bucket,
+                    service_account_email: matches.opt_str("google-service-account-email")
+                        .unwrap_or(auth::DEFAULT_SERVICE_ACCOUNT_EMAIL.to_string()),
                     service_account_key_path: pem_file,
                 };
             });

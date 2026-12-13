@@ -89,17 +89,24 @@ pub fn exchange_google_auth_code_for_user_info(auth_code: &str, google_client_id
     // 4. Copy the value from the "private_key" field into a file, and replace '\n's with actual newlines
     // pem_path should point to that file:
 
+// The service account whose key was used before --google-service-account-email
+// existed, and still the default.
+pub const DEFAULT_SERVICE_ACCOUNT_EMAIL: &str = "traintrack-nyc@mrjones-traintrack.iam.gserviceaccount.com";
+
+// The token is requested to be valid for this long.
+pub const BEARER_TOKEN_LIFETIME_SECS: i64 = 60 * 60;
+
 pub fn generate_google_bearer_token(
-    pem_path: &str, scopes: Vec<String>) -> result::TTResult<String> {
+    service_account_email: &str, pem_path: &str, scopes: Vec<String>) -> result::TTResult<String> {
     let now = chrono::Utc::now().timestamp();
 
     // https://developers.google.com/identity/protocols/OAuth2ServiceAccount
     // https://console.cloud.google.com/iam-admin/serviceaccounts/project?project=mrjones-traintrack
     let  payload = json!({
-        "iss": "traintrack-nyc@mrjones-traintrack.iam.gserviceaccount.com",
+        "iss": service_account_email,
         "scope": scopes.join(" "),
         "aud": "https://www.googleapis.com/oauth2/v4/token",
-        "exp": format!("{}", now + 60 * 60),
+        "exp": format!("{}", now + BEARER_TOKEN_LIFETIME_SECS),
         "iat": format!("{}", now),
     });
 
