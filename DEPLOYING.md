@@ -345,10 +345,9 @@ read its migration guide for each API actually used.
 npm test
 ```
 
-**Known pre-existing failure:** `tests/recent-stations.test.ts` fails to load
-with `SyntaxError: Unexpected token 'export'` from `es-cookie` (jest does not
-transform that ES module). It fails identically on `master`; compare against a
-baseline rather than treating it as a regression.
+If a test fails to load with `SyntaxError: Unexpected token 'export'` from a
+file in `node_modules`, that package ships only as an ES module: add it to
+`transformIgnorePatterns` in `jest.config.js`, as was done for `es-cookie`.
 
 Then run the app locally and drive it in a real browser. In separate
 terminals, from the repo root:
