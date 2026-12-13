@@ -27,7 +27,6 @@ qstring = "0.7.2"
 # protobuf-json = "*"
 regex = "*"
 reqwest = { version = "*", features = ["blocking", "json"] }
-rustc-serialize = "*"
 serde = "*"
 serde_derive = "*"
 serde_json = "*"

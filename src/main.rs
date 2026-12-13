@@ -25,7 +25,6 @@ extern crate log4rs;
 #[macro_use]
 extern crate maplit;
 extern crate prost;
-extern crate rustc_serialize;
 #[macro_use]
 extern crate serde_derive;
 #[macro_use]
