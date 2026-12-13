@@ -372,6 +372,24 @@ station → filter links, checks back/forward, and fails on any browser console
 error or warning. Pass a directory as the second argument to save screenshots.
 It needs live feeds from the proxy, so it will fail if the MTA is unreachable.
 
+### When no upstream release fixes it
+
+If the fix exists only in a newer major of a transitive dependency that its
+parent pins (e.g. every jest release pins a vulnerable `glob`), force it with
+`overrides` in `package.json`, scoped as narrowly as possible, and verify the
+code path that uses it actually still works.
+
+Current overrides (added 2026-12-13; dev tooling only, nothing ships):
+
+| Override | Fixes | Remove when |
+| --- | --- | --- |
+| `glob` → 14.0.6 | GHSA-c6wh-w8c3-cv3g (jest 30 pins glob 10/13) | jest depends on glob ≥ 14.0.6 |
+| `test-exclude` › `minimatch` → 11.0.10 | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | test-exclude depends on minimatch ≥ 11.0.8 |
+
+Both are exercised by `npx jest --coverage` (test-exclude and glob select the
+files to instrument) — run it after touching either. To check whether an
+override is still needed, delete it, `npm install`, and `npm audit`.
+
 ### 4. Commit, then release
 
 Commit `package.json` and `package-lock.json` together, then follow the release
