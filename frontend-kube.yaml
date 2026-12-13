@@ -57,21 +57,12 @@ spec:
           "--google-api-id", "$(GOOGLE_API_ID)",
           "--google-api-secret", "$(GOOGLE_API_SECRET)",
           "--firebase-api-key", "$(FIREBASE_API_KEY)",
-          "--google-service-account-pem-file", "/mnt/mrjones-traintrack-service-account-key/google-service-account-key.pem",
         ]
         livenessProbe:
           httpGet:
             path: /
             port: 3837  # TODO(mrjones): get this from dockerfile?
           periodSeconds: 60
-        volumeMounts:
-        - name: mrjones-traintrack-service-account-key
-          mountPath: "/mnt/mrjones-traintrack-service-account-key"
-          readOnly: true
-      volumes:
-        - name: mrjones-traintrack-service-account-key
-          secret:
-            secretName: mrjones-traintrack-service-account-key
 ---
 apiVersion: v1
 kind: Service

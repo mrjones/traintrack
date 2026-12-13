@@ -250,11 +250,14 @@ a wedged feedproxy, and because there is no readiness probe the new pod receives
 traffic the instant the container starts — before it has fetched any feeds. A
 deploy therefore has a brief window of thin data.
 
-After deploying it, confirm it is actually pulling feeds:
+After deploying it, confirm it is actually pulling feeds. Pick the *newest*
+pod: during a rollout the old one is still listed (as `Terminating`), and
+`items[0]` may be it.
 
 ```bash
-POD=$(kubectl get pods -l run=traintrack-feedproxy -o jsonpath='{.items[0].metadata.name}')
+POD=$(kubectl get pods -l run=traintrack-feedproxy --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
 kubectl logs $POD --tail=20          # expect "Fetching URL: https://api-endpoint.mta.info/..."
+kubectl logs $POD | grep -c "Error archiving"   # expect 0; see "Feed archiving" below
 ```
 
 Then confirm the frontend can see that data end to end — a station detail
@@ -304,6 +307,42 @@ not installed globally.
 `frontend-kube.yaml` sets `imagePullPolicy: IfNotPresent`, so **never reuse a
 tag**. Pushing new content to an existing tag will not reliably roll out — nodes
 that already cached that tag keep the old image. Always increment the version.
+
+### Feed archiving
+
+The prod feedproxy uploads every new feed snapshot to
+`gs://traintrack-feeds-regional-testing` (project `mrjones-traintrack`, despite
+the name the real archive) as `ttfeed-<feed id>-<feed timestamp>`. `ttpredict`
+reads this archive. Expect about 5,000 objects (~0.27 GB) a day; the bucket has
+no lifecycle rule, so it grows by roughly 100 GB a year.
+
+It runs as `traintrack-feed-archiver@mrjones-traintrack.iam.gserviceaccount.com`,
+whose only permission is `roles/storage.objectCreator` on that bucket — it can
+add objects but not read, overwrite or delete them. Its key is the cluster
+secret `traintrack-feed-archiver-key` (the creation command is at the top of
+`feedproxy-kube.yaml`).
+
+Confirm new objects are arriving (the prefix is the first six digits of the
+current Unix time, a ~17-minute window):
+
+```bash
+P=$(date +%s | cut -c1-6)
+for f in 1 2 16 21 26 31 36; do echo "feed $f: $(gcloud storage ls "gs://traintrack-feeds-regional-testing/ttfeed-$f-$P*" | wc -l)"; done
+```
+
+Upload failures are logged as `Error archiving feed N: GCS upload of feed N
+failed: <status>`; they never stop feed fetching. Before 2026-12-13 they were
+silently discarded, which is how archiving went unnoticed as stopped from
+2026-09-14 (when a long-running archiver outside prod went away — the prod
+feedproxy never archived until then) until 2026-12-13. That gap cannot be
+backfilled.
+
+To rotate the key: create a new JSON key for the service account, extract
+`private_key` to a PEM file, replace the secret (`kubectl create secret generic
+traintrack-feed-archiver-key --from-file=key.pem=... --dry-run=client -o yaml |
+kubectl apply -f -`), restart the feedproxy (`kubectl rollout restart
+deployment/traintrack-feedproxy`), then delete the old key with `gcloud iam
+service-accounts keys delete`.
 
 ## Updating dependencies
 
@@ -399,11 +438,17 @@ steps above.
 
 ## Secrets
 
-Secrets already exist in the cluster and are not part of a normal release. They
-are referenced by `frontend-kube.yaml` as `traintrack-google-creds`,
-`traintrack-firebase-creds`, and the mounted
-`mrjones-traintrack-service-account-key`. The commands that originally created
-them are recorded in the comments at the top of `frontend-kube.yaml`.
+Secrets already exist in the cluster and are not part of a normal release.
+`frontend-kube.yaml` references `traintrack-google-creds` and
+`traintrack-firebase-creds`; `feedproxy-kube.yaml` references
+`traintrack-creds-api.mta.info` and the mounted `traintrack-feed-archiver-key`.
+The commands that originally created them are recorded in the comments at the
+top of each file.
+
+`mrjones-traintrack-service-account-key` (the `traintrack-nyc` service account,
+which has Owner on `mrjones-traintrack`) is no longer mounted by anything: the
+frontend passed it via a flag it never read, and that was removed on
+2026-12-13.
 
 For local development secrets, see the "Secrets Management" section of
 `README.md`.

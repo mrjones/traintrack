@@ -13,6 +13,7 @@
 # limitations under the License.
 
 # kubectl create secret generic traintrack-creds --from-literal=mta-api-key=$MTA_API_KEY
+# kubectl create secret generic traintrack-feed-archiver-key --from-file=key.pem=<private_key from the JSON key of traintrack-feed-archiver@mrjones-traintrack, as PEM>
 # kubectl apply -f kubernets.yaml
 # kubectl expose deployment traintrack --type=LoadBalancer --port=80 --target-port=3837
 apiVersion: apps/v1
@@ -42,4 +43,17 @@ spec:
         args: [
           "--use-new-mta-api-endpoint",
           "--mta-api-key", "$(MTA_API_KEY)",
+          # Archive every new feed to GCS. The service account may only create
+          # objects in this bucket; see "Feed archiving" in DEPLOYING.md.
+          "--gcs-archive-bucket", "traintrack-feeds-regional-testing",
+          "--google-service-account-email", "traintrack-feed-archiver@mrjones-traintrack.iam.gserviceaccount.com",
+          "--google-service-account-pem-file", "/mnt/traintrack-feed-archiver-key/key.pem",
         ]
+        volumeMounts:
+        - name: traintrack-feed-archiver-key
+          mountPath: "/mnt/traintrack-feed-archiver-key"
+          readOnly: true
+      volumes:
+        - name: traintrack-feed-archiver-key
+          secret:
+            secretName: traintrack-feed-archiver-key
