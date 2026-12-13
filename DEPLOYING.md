@@ -61,7 +61,8 @@ gcloud auth login
 
 **Tool paths.** On the dev box several tools are not on the default `PATH` of
 a non-interactive shell, and the system `npm` (Node 20.0.0 / npm 9.6.4) is
-broken — every command fails with `builtins is not a function`. Use:
+broken — every command fails with `builtins is not a function` — and too old:
+the webclient needs Node 22+ (`engines` in `webclient/package.json`). Use:
 
 ```bash
 export PATH=$HOME/.nvm/versions/node/v22.15.0/bin:$HOME/.cargo/bin:$HOME/gcloud-scratch/google-cloud-sdk/bin:$PATH
