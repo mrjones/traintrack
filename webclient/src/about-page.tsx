@@ -41,6 +41,7 @@ export class AboutPage extends React.Component<any, any> {
       <li>2023-04-21: Made recently used stations show up more often.</li>
       <li>2026-12-12: Updated the page-navigation library to fix a security issue.</li>
       <li>2026-12-12: Updates to TrainTrack now show up on your next page load, instead of up to a week later.</li>
+      <li>2026-12-13: Security updates to the libraries TrainTrack is built on.</li>
       <li>2025-01-02: Enabled filtering express lines (e.g. 7X, FX).</li>
       <li>2026-09-13: The station list is now cached by your browser for a week, speeding up page loads. Thanks to <a href="https://github.com/ipopov">Ivo Popov</a> for this change.</li>
       </ul>
