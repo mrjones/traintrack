@@ -89,12 +89,20 @@ const SHOTS = process.argv[3] || null;
   const nFilters = await filterLinks.count();
   check('station page has filter links', nFilters > 0, `${nFilters} links`);
   if (nFilters > 0) {
-    const before = await bodyText();
+    // FilterControl renders each toggle's active/inactive class from the
+    // :visibilitySpec param, so clicking one must flip it. (Comparing page text
+    // instead was flaky: toggling a direction with no listed trains changes
+    // nothing visible.)
+    const filterName = await filterLinks.first().innerText();
+    const toggleState = () => page.locator('.filterControl a', { hasText: filterName })
+          .first().evaluate(a => a.parentElement.classList.contains('active') ? 'active' : 'inactive');
+    const before = await toggleState();
     const filterHref = await filterLinks.first().getAttribute('href');
     await filterLinks.first().click();
     await settle();
     check('filter Link navigates', page.url().endsWith(filterHref), page.url());
-    check('filter changes rendered arrivals', (await bodyText()) !== before);
+    const after = await toggleState();
+    check('filter toggles state from URL param', before !== after, `"${filterName}" ${before} -> ${after}`);
     await screenshot('station_filtered');
   }
 
