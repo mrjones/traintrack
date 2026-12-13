@@ -265,9 +265,11 @@ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://traintrack.nyc/
 ```
 
 **Known pre-existing error:** the log fills with
-`ERROR status_fetcher_thread: Error fetching line status: HTTP error: 404`.
-The MTA line-status URL has been dead for a long time — this is present on every
-release including `2023-05-02.2`, so it is not a sign of a bad deploy. It does
+`ERROR status_fetcher_thread: Error fetching line status: HTTP error: 403 Forbidden`
+(it was a `404` until late 2026, when the MTA changed how the dead URL
+responds). The MTA line-status URL has been dead for a long time — this is
+present on every release including `2023-05-02.2`, so it is not a sign of a bad
+deploy. It does
 mean the per-station service-status messages feature is not currently working.
 
 ### The webclient build breaks on missing dependencies
