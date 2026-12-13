@@ -312,8 +312,8 @@ that already cached that tag keep the old image. Always increment the version.
 
 The prod feedproxy uploads every new feed snapshot to
 `gs://traintrack-feeds-regional-testing` (project `mrjones-traintrack`, despite
-the name the real archive) as `ttfeed-<feed id>-<feed timestamp>`. `ttpredict`
-reads this archive. Expect about 5,000 objects (~0.27 GB) a day; the bucket has
+the name the real archive) as `ttfeed-<feed id>-<feed timestamp>`. (`ttpredict`,
+which analyzed it, was removed on 2026-12-13; it is in git history.) Expect about 5,000 objects (~0.27 GB) a day; the bucket has
 no lifecycle rule, so it grows by roughly 100 GB a year.
 
 It runs as `traintrack-feed-archiver@mrjones-traintrack.iam.gserviceaccount.com`,
